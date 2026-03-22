@@ -1,0 +1,70 @@
+version: '3.8'
+
+services:
+  stable-diffusion:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: stable-diffusion-go:latest
+    container_name: stable-diffusion-go
+    environment:
+      - MODEL_PATH=/app/models
+      - OUTPUT_PATH=/app/output
+      - LD_LIBRARY_PATH=/usr/local/lib
+    volumes:
+      - ./models:/app/models:ro
+      - ./output:/app/output:rw
+    ports:
+      - "8080:8080"
+    deploy:
+      resources:
+        limits:
+          cpus: '8'
+          memory: 16G
+        reservations:
+          cpus: '4'
+          memory: 8G
+    restart: unless-stopped
+    command: >
+      --prompt "A beautiful sunset over the ocean"
+      --output /app/output/sunset.png
+      --width 768
+      --height 512
+      --steps 30
+      --seed 42
+
+  stable-diffusion-gpu:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.gpu
+    image: stable-diffusion-go:gpu
+    container_name: stable-diffusion-go-gpu
+    runtime: nvidia
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - MODEL_PATH=/app/models
+      - OUTPUT_PATH=/app/output
+    volumes:
+      - ./models:/app/models:ro
+      - ./output:/app/output:rw
+    ports:
+      - "8080:8080"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+    command: >
+      --prompt "A beautiful sunset over the ocean"
+      --output /app/output/sunset.png
+      --width 768
+      --height 512
+      --steps 30
+      --seed 42
+
+networks:
+  default:
+    name: stable-diffusion-network

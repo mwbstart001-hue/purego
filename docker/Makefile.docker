@@ -1,0 +1,107 @@
+# Docker 相关操作 Makefile
+
+# 镜像信息
+IMAGE_NAME ?= stable-diffusion-go
+IMAGE_TAG ?= latest
+REGISTRY ?= 
+
+# 完整镜像名称
+FULL_IMAGE_NAME ?= $(if $(REGISTRY),$(REGISTRY)/$(IMAGE_NAME):$(IMAGE_TAG),$(IMAGE_NAME):$(IMAGE_TAG))
+
+# 构建参数
+BUILD_PLATFORM ?= linux/amd64,linux/arm64
+DOCKERFILE ?= docker/Dockerfile
+
+.PHONY: build build-multiarch build-gpu push push-multiarch run run-gpu shell clean
+
+# 单平台构建
+build:
+	docker build \
+		-f $(DOCKERFILE) \
+		-t $(FULL_IMAGE_NAME) \
+		..
+
+# 多平台构建（需要 Docker Buildx）
+build-multiarch:
+	docker buildx build \
+		--platform $(BUILD_PLATFORM) \
+		-f $(DOCKERFILE) \
+		-t $(FULL_IMAGE_NAME) \
+		--load \
+		..
+
+# 构建支持 GPU 的镜像
+build-gpu:
+	docker build \
+		-f docker/Dockerfile.gpu \
+		-t $(FULL_IMAGE_NAME)-gpu \
+		..
+
+# 构建交叉编译环境
+build-builder:
+	docker build \
+		-f docker/Dockerfile.builder \
+		-t $(IMAGE_NAME)-builder \
+		..
+
+# 推送镜像到仓库
+push:
+	docker push $(FULL_IMAGE_NAME)
+
+# 多平台推送
+push-multiarch:
+	docker buildx build \
+		--platform $(BUILD_PLATFORM) \
+		-f $(DOCKERFILE) \
+		-t $(FULL_IMAGE_NAME) \
+		--push \
+		..
+
+# 运行容器
+run:
+	docker run -it --rm \
+		-v $(PWD)/models:/app/models:ro \
+		-v $(PWD)/output:/app/output:rw \
+		$(FULL_IMAGE_NAME) \
+		--model /app/models/model.safetensors \
+		--prompt "A beautiful landscape" \
+		--output /app/output/output.png
+
+# 运行 GPU 容器
+run-gpu:
+	docker run -it --rm \
+		--runtime=nvidia \
+		-e NVIDIA_VISIBLE_DEVICES=all \
+		-v $(PWD)/models:/app/models:ro \
+		-v $(PWD)/output:/app/output:rw \
+		$(FULL_IMAGE_NAME)-gpu \
+		--model /app/models/model.safetensors \
+		--prompt "A beautiful landscape" \
+		--output /app/output/output.png
+
+# 进入容器 shell
+shell:
+	docker run -it --rm \
+		-v $(PWD)/models:/app/models:ro \
+		-v $(PWD)/output:/app/output:rw \
+		--entrypoint /bin/bash \
+		$(FULL_IMAGE_NAME)
+
+# 清理镜像
+clean:
+	docker rmi -f $(FULL_IMAGE_NAME) $(FULL_IMAGE_NAME)-gpu $(IMAGE_NAME)-builder 2>/dev/null || true
+
+# 显示帮助
+help:
+	@echo "Available targets:"
+	@echo "  build          - Build single platform image"
+	@echo "  build-multiarch - Build multi-platform images"
+	@echo "  build-gpu      - Build GPU-accelerated image"
+	@echo "  build-builder  - Build cross-compile builder image"
+	@echo "  push           - Push image to registry"
+	@echo "  push-multiarch - Push multi-platform images"
+	@echo "  run            - Run container (CPU)"
+	@echo "  run-gpu        - Run container with GPU"
+	@echo "  shell          - Start interactive shell in container"
+	@echo "  clean          - Remove built images"
+	@echo "  help           - Show this help"
