@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  sdgo-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./models:/app/models
+      - ./output:/app/output
+    environment:
+      - SD_MODEL_PATH=/app/models/model.safetensors
+      - SD_VAE_PATH=/app/models/vae.safetensors
+      - SD_THREADS=4
+      - SD_F16_MEMORY=true
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    restart: unless-stopped
+
+  sdgo-server-cpu:
+    build:
+      context: .
+      dockerfile: Dockerfile.cpu
+    ports:
+      - "8081:8080"
+    volumes:
+      - ./models:/app/models
+      - ./output:/app/output
+    environment:
+      - SD_MODEL_PATH=/app/models/model.safetensors
+      - SD_THREADS=8
+    restart: unless-stopped
