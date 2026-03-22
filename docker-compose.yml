@@ -1,0 +1,38 @@
+version: '3.8'
+
+services:
+  sd-go:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        - BUILD_VERSION=master
+    image: sd-go:latest
+    container_name: sd-go-app
+    volumes:
+      - ./models:/workspace/models:ro
+      - ./output:/workspace/output
+    environment:
+      - LD_LIBRARY_PATH=/usr/local/lib
+      - SD_MODEL_PATH=/workspace/models
+      - SD_OUTPUT_PATH=/workspace/output
+    command: sd-example
+    
+  sd-go-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    image: sd-go:dev
+    container_name: sd-go-dev
+    volumes:
+      - .:/app
+      - ./models:/workspace/models:ro
+      - ./output:/workspace/output
+    environment:
+      - LD_LIBRARY_PATH=/usr/local/lib
+      - SD_MODEL_PATH=/workspace/models
+      - SD_OUTPUT_PATH=/workspace/output
+    working_dir: /app
+    command: sh
+    stdin_open: true
+    tty: true
